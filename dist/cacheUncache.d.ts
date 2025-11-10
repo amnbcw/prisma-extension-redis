@@ -1,0 +1,15 @@
+import type { Operation } from '@prisma/client/runtime/library';
+import type Redis from 'iovalkey';
+import { type ActionCheckParams, type ActionParams, type CacheType, type DeletePatterns, type GetDataParams } from './types';
+import type { getAutoKeyGen } from './cacheKey';
+export declare const filterOperations: <T extends Operation[]>(...ops: T) => (excluded?: Operation[]) => T;
+export declare const unlinkPatterns: ({ patterns, redis }: DeletePatterns) => Promise<boolean>[];
+export declare const setCache: (type: CacheType, key: string, value: string, ttl: number | undefined, redis: Redis) => Promise<[error: Error | null, result: unknown][] | null>;
+export declare const getCache: ({ ttl, stale, config, key, redis, args: xArgs, query, }: GetDataParams) => Promise<any>;
+export declare const promiseCoalesceGetCache: ({ key, ...rest }: GetDataParams) => Promise<any>;
+export declare const autoCacheAction: ({ redis, options, config }: ActionParams, getAutoKey: ReturnType<typeof getAutoKeyGen>) => Promise<any>;
+export declare const customCacheAction: ({ redis, options: { args, query }, config, }: ActionParams) => Promise<any>;
+export declare const customUncacheAction: ({ redis, options: { args, query }, config, }: ActionParams) => Promise<unknown>;
+export declare const isAutoCacheEnabled: ({ auto, options: { args: xArgs, model, operation }, }: ActionCheckParams) => boolean;
+export declare const isCustomCacheEnabled: ({ options: { args: xArgs, operation }, }: ActionCheckParams) => boolean;
+export declare const isCustomUncacheEnabled: ({ options: { args: xArgs, operation }, }: ActionCheckParams) => boolean;

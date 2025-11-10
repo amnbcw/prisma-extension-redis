@@ -1,42 +1,33 @@
+# Prisma Extension Redis CJS
 
-# Prisma Extension Redis
-
-![NPM License](https://img.shields.io/npm/l/prisma-extension-redis)
-![NPM Version](https://img.shields.io/npm/v/prisma-extension-redis)
-![NPM Downloads](https://img.shields.io/npm/dw/prisma-extension-redis)
-
-`prisma-extension-redis` provides seamless integration with Prisma and Redis/Dragonfly databases, offering efficient caching mechanisms to improve data access times and overall application performance.
-
-🚀 If `prisma-extension-redis` proves helpful, consider giving it a star! [⭐ Star Me!](https://github.com/yxx4c/prisma-extension-redis)
-
----
+This is a fork of [prisma-extension-redis](https://github.com/yxx4c/prisma-extension-redis) that uses `lodash` instead of `lodash-es` to be CommonJS compatible.
 
 ## Installation
 
-You can install `prisma-extension-redis` using your preferred package manager:
+You can install `prisma-extension-redis-cjs` using your preferred package manager:
 
 **Using npm:**
 
 ```bash
-npm install prisma-extension-redis
+npm install prisma-extension-redis-cjs
 ```
 
 **Using yarn:**
 
 ```bash
-yarn add prisma-extension-redis
+yarn add prisma-extension-redis-cjs
 ```
 
 **Using pnpm:**
 
 ```bash
-pnpm add prisma-extension-redis
+pnpm add prisma-extension-redis-cjs
 ```
 
 **Using bun:**
 
 ```bash
-bun add prisma-extension-redis
+bun add prisma-extension-redis-cjs
 ```
 
 ---
@@ -51,15 +42,14 @@ Before setting up caching, initialize your Prisma client, Redis client config, a
 import pino from 'pino';
 import { PrismaClient } from '@prisma/client';
 import { Redis } from 'iovalkey';
-import {SuperJSON} from 'superjson';
+import JSONbig from 'json-bigint';
 
 import {
   CacheCase,
   PrismaExtensionRedis,
   type AutoCacheConfig,
   type CacheConfig,
-} from 'prisma-extension-redis';
-
+} from 'prisma-extension-redis-cjs';
 
 // Prisma Client
 const prisma = new PrismaClient();
@@ -67,7 +57,7 @@ const prisma = new PrismaClient();
 // Redis client config
 const client = {
   host: process.env.REDIS_HOST_NAME, // Redis host
-  port: process.env.REDIS_PORT,      // Redis port
+  port: process.env.REDIS_PORT, // Redis port
 };
 
 // Create a logger using pino (optional)
@@ -88,7 +78,7 @@ const auto: AutoCacheConfig = {
     {
       model: 'User', // Model-specific auto-cache settings
       excludedOperations: ['count'], // Operations to exclude
-      ttl: 10,  // Time-to-live (TTL) for cache in seconds
+      ttl: 10, // Time-to-live (TTL) for cache in seconds
       stale: 5, // Stale time in seconds
     },
   ],
@@ -98,8 +88,8 @@ const auto: AutoCacheConfig = {
 
 **Note**:
 
- 1. Excluded operations and models will not benefit from auto-caching.
- 2. Use `ttl` and `stale` values to define caching duration.
+1.  Excluded operations and models will not benefit from auto-caching.
+2.  Use `ttl` and `stale` values to define caching duration.
 
 ### Step 3: Configure Cache Client
 
@@ -109,17 +99,18 @@ The cache client configuration is necessary to enable caching, either automatica
 
 ```javascript
 const config: CacheConfig = {
- ttl: 60, // Default Time-to-live for caching in seconds
+  ttl: 60, // Default Time-to-live for caching in seconds
   stale: 30, // Default Stale time after ttl in seconds
   auto, // Auto-caching options (configured above)
   logger, // Logger for cache events (configured above)
   transformer: {
     // Custom serialize and deserialize function for additional functionality if required
-    deserialize: data => SuperJSON.parse(data),
-    serialize: data => SuperJSON.stringify(data),
+    serialize: (data) => JSONbig.stringify(data),
+    deserialize: (str) => JSONbig.parse(str),
   },
   type: 'JSON', // Redis cache type, whether you prefer the data to be stored as JSON or STRING in Redis
-  cacheKey: { // Inbuilt cache key configuration
+  cacheKey: {
+    // Inbuilt cache key configuration
     case: CacheCase.SNAKE_CASE, // Select a cache case conversion option for generated keys from CacheCase
     delimiter: '*', // Delimiter for keys (default value: ':')
     prefix: 'awesomeness', // Cache key prefix (default value: 'prisma')
@@ -180,7 +171,9 @@ For greater control over caching, generate custom cache keys and TTL settings.
 **Example with Custom Cache Key:**
 
 ```javascript
-const customKey = extendedPrisma.getKey({ params: [{ prisma: 'User' }, { id: userId }] });
+const customKey = extendedPrisma.getKey({
+  params: [{ prisma: 'User' }, { id: userId }],
+});
 
 extendedPrisma.user.findUnique({
   where: { id: userId },
@@ -202,8 +195,12 @@ extendedPrisma.user.update({
   uncache: {
     uncacheKeys: [
       extendedPrisma.getKey({ params: [{ prisma: 'User' }, { id: userId }] }), // Specific key to invalidate
-      extendedPrisma.getKeyPattern({ params: [{ prisma: '*' }, { id: userId }]}), // Pattern for wildcard invalidation
-      extendedPrisma.getKeyPattern({ params: [{ prisma: 'Post' }, { id: userId }, { glob: '*' }]}), // Use glob for more complex patterns
+      extendedPrisma.getKeyPattern({
+        params: [{ prisma: '*' }, { id: userId }],
+      }), // Pattern for wildcard invalidation
+      extendedPrisma.getKeyPattern({
+        params: [{ prisma: 'Post' }, { id: userId }, { glob: '*' }],
+      }), // Use glob for more complex patterns
     ],
     hasPattern: true, // Use pattern matching for invalidation
   },
@@ -256,7 +253,7 @@ extendedPrisma.user.update({
 - `iovalkey` package is used for Redis connectivity.
 - `micromatch` is used for patter matching for keys.
 - `object-code` is used for generating unique hash in auto-caching keys.
-- `lodash-es` is used for CacheCase logic in key management.
+- `lodash` is used for CacheCase logic in key management.
 
 ---
 

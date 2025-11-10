@@ -1,0 +1,295 @@
+import type { Prisma } from '@prisma/client/extension';
+import type { JsArgs, ModelQueryOptionsCbArgs, Operation } from '@prisma/client/runtime/library';
+import type { Redis, RedisOptions } from 'iovalkey';
+import type { CacheCase } from './cacheKey';
+export declare const ALL_OPERATIONS: readonly ["$executeRaw", "$executeRawUnsafe", "$queryRaw", "$queryRawUnsafe", "$runCommandRaw", "aggregate", "aggregateRaw", "count", "create", "createMany", "createManyAndReturn", "delete", "deleteMany", "findFirst", "findFirstOrThrow", "findMany", "findRaw", "findUnique", "findUniqueOrThrow", "groupBy", "update", "updateMany", "upsert"];
+export declare const DISABLED_OPERATIONS: readonly ["$executeRaw", "$executeRawUnsafe", "$queryRaw", "$queryRawUnsafe", "$runCommandRaw", "aggregate", "aggregateRaw", "findRaw"];
+export type DisabledOperation = (typeof DISABLED_OPERATIONS)[number];
+export declare const AUTO_REQUIRED_ARG_OPERATIONS: readonly ["findUnique", "findUniqueOrThrow", "groupBy"];
+export declare const AUTO_OPTIONAL_ARG_OPERATIONS: readonly ["count", "findFirst", "findFirstOrThrow", "findMany"];
+export declare const AUTO_OPERATIONS: readonly ["findUnique", "findUniqueOrThrow", "groupBy", "count", "findFirst", "findFirstOrThrow", "findMany"];
+export type autoOperations = (typeof AUTO_OPERATIONS)[number];
+export declare const CACHE_REQUIRED_ARG_OPERATIONS: readonly ["findUnique", "findUniqueOrThrow", "groupBy"];
+export declare const CACHE_OPTIONAL_ARG_OPERATIONS: readonly ["count", "findFirst", "findFirstOrThrow", "findMany"];
+export declare const CACHE_OPERATIONS: readonly ["findUnique", "findUniqueOrThrow", "groupBy", "count", "findFirst", "findFirstOrThrow", "findMany"];
+export declare const UNCACHE_REQUIRED_ARG_OPERATIONS: readonly ["create", "delete", "update", "upsert"];
+export declare const UNCACHE_OPTIONAL_ARG_OPERATIONS: readonly ["createMany", "createManyAndReturn", "deleteMany", "updateMany"];
+export declare const UNCACHE_OPERATIONS: readonly ["create", "delete", "update", "upsert", "createMany", "createManyAndReturn", "deleteMany", "updateMany"];
+export interface CacheOptionsWithStale {
+    /**
+     * Key for caching
+     */
+    key: string;
+    /**
+     * Custom time-to-live (ttl) value.
+     * If undefined, key stays in cache till uncached
+     */
+    ttl?: number;
+    /**
+     * Custom stale value.
+     * Stale cannot be set without ttl
+     */
+    stale?: never;
+}
+export interface CacheOptionsWithoutStale {
+    /**
+     * Key for caching
+     */
+    key: string;
+    /**
+     * Custom time-to-live (ttl) value.
+     * If undefined, key stays in cache till uncached
+     */
+    ttl: number;
+    /**
+     * Custom stale value.
+     * If undefined, stale is zero
+     */
+    stale?: number;
+}
+export type CacheOptions = CacheOptionsWithStale | CacheOptionsWithoutStale;
+export interface UncacheOptions {
+    /**
+     * Uncache keys
+     */
+    uncacheKeys: string[];
+    /**
+     * Pattern in keys?
+     */
+    hasPattern?: boolean;
+}
+type PrismaAutoArgs = {
+    cache?: boolean;
+};
+type PrismaCacheArgs = {
+    cache?: CacheOptions;
+};
+type PrismaUncacheArgs = {
+    uncache?: UncacheOptions;
+};
+type AutoRequiredArgsFunction<O extends Operation> = <T, A>(this: T, args: Prisma.Exact<A, Prisma.Args<T, O> & PrismaAutoArgs>) => Promise<Prisma.Result<T, A, O>>;
+type AutoOptionalArgsFunction<O extends Operation> = <T, A>(this: T, args?: Prisma.Exact<A, Prisma.Args<T, O> & PrismaAutoArgs>) => Promise<Prisma.Result<T, A, O>>;
+type CacheRequiredArgsFunction<O extends Operation> = <T, A>(this: T, args: Prisma.Exact<A, Prisma.Args<T, O> & PrismaCacheArgs>) => Promise<Prisma.Result<T, A, O>>;
+type CacheOptionalArgsFunction<O extends Operation> = <T, A>(this: T, args?: Prisma.Exact<A, Prisma.Args<T, O> & PrismaCacheArgs>) => Promise<Prisma.Result<T, A, O>>;
+type UncacheRequiredArgsFunction<O extends Operation> = <T, A>(this: T, args: Prisma.Exact<A, Prisma.Args<T, O> & PrismaUncacheArgs>) => Promise<Prisma.Result<T, A, O>>;
+type UncacheOptionalArgsFunction<O extends Operation> = <T, A>(this: T, args?: Prisma.Exact<A, Prisma.Args<T, O> & PrismaUncacheArgs>) => Promise<Prisma.Result<T, A, O>>;
+type OperationsConfig<RequiredArg extends Operation[], OptionalArg extends Operation[]> = {
+    requiredArg: RequiredArg;
+    optionalArg: OptionalArg;
+};
+type ModelExtension<Config extends OperationsConfig<Operation[], Operation[]>, M extends 'auto' | 'cache' | 'uncache'> = {
+    [RO in Config['requiredArg'][number]]: M extends 'auto' ? AutoRequiredArgsFunction<RO> : M extends 'cache' ? CacheRequiredArgsFunction<RO> : UncacheRequiredArgsFunction<RO>;
+} & {
+    [OO in Config['optionalArg'][number]]: M extends 'auto' ? AutoOptionalArgsFunction<OO> : M extends 'cache' ? CacheOptionalArgsFunction<OO> : UncacheOptionalArgsFunction<OO>;
+};
+type autoConfig = {
+    requiredArg: (typeof AUTO_REQUIRED_ARG_OPERATIONS)[number][];
+    optionalArg: (typeof AUTO_OPTIONAL_ARG_OPERATIONS)[number][];
+};
+type cacheConfig = {
+    requiredArg: (typeof CACHE_REQUIRED_ARG_OPERATIONS)[number][];
+    optionalArg: (typeof CACHE_OPTIONAL_ARG_OPERATIONS)[number][];
+};
+type uncacheConfig = {
+    requiredArg: (typeof UNCACHE_REQUIRED_ARG_OPERATIONS)[number][];
+    optionalArg: (typeof UNCACHE_OPTIONAL_ARG_OPERATIONS)[number][];
+};
+export type ExtendedModel = ModelExtension<autoConfig, 'auto'> & ModelExtension<cacheConfig, 'cache'> & ModelExtension<uncacheConfig, 'uncache'>;
+export type CacheType = 'JSON' | 'STRING';
+export type CacheKey = {
+    /**
+     * Cache key delimiter (default value: ':')
+     */
+    delimiter: string;
+    /**
+     * Use CacheCase to set how the generated INBUILT type keys are formatted (default value: CacheCase.CAMEL_CASE)
+     */
+    case: CacheCase;
+    /**
+     * AutoCache key prefix (default value: 'prisma')
+     */
+    prefix?: string;
+};
+interface LoggerInput {
+    msg: string;
+    [key: string]: any;
+}
+interface Logger {
+    debug: (input: LoggerInput) => void;
+    warn: (input: LoggerInput) => void;
+    error: (input: LoggerInput) => void;
+}
+export type CacheConfig = {
+    auto: AutoCacheConfig;
+    /**
+     * Redis Cache Type (Redis instance must support JSON module to use JSON)
+     */
+    type: CacheType;
+    /**
+     * Inbuilt cache key generation config
+     */
+    cacheKey: CacheKey;
+    /**
+     * Default time-to-live (ttl) value
+     */
+    ttl: number;
+    /**
+     * Default stale time after ttl
+     */
+    stale: number;
+    /**
+     * Custom transfomrer for serializing and deserializing data
+     */
+    transformer?: {
+        serialize: (data: any) => any;
+        deserialize: (data: any) => any;
+    };
+    logger?: Logger;
+    onError?: (error: any) => void;
+    onHit?: (key: string) => void;
+    onMiss?: (key: string) => void;
+};
+export interface ModelConfig {
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Excluded cache operations
+     */
+    excludedOperations?: autoOperations[];
+    /**
+     * Auto - stale time after ttl
+     */
+    stale?: number;
+    /**
+     * Model specific time-to-live (ttl) value
+     */
+    ttl?: number;
+}
+export type AutoCacheConfig = {
+    /**
+     * Default excluded models
+     */
+    excludedModels?: string[];
+    /**
+     * Default excluded cache operations
+     */
+    excludedOperations?: autoOperations[];
+    /**
+     * Default model configuration
+     */
+    models?: ModelConfig[];
+    /**
+     * Auto stale time after ttl
+     */
+    stale?: number;
+    /**
+     * Auto time-to-live (ttl) value
+     */
+    ttl?: number;
+} | boolean;
+export interface PrismaExtensionRedisOptions {
+    /**
+     * Cache config
+     */
+    config: CacheConfig;
+    /**
+     * Redis client config (iovalkey)
+     */
+    client: RedisOptions;
+}
+export type DeletePatterns = {
+    /**
+     * Redis client
+     */
+    redis: Redis;
+    /**
+     * Patterns for key deletion
+     */
+    patterns: string[];
+};
+export type ActionParams = {
+    /**
+     * Model query options
+     */
+    options: ModelQueryOptionsCbArgs;
+    /**
+     * Redis client
+     */
+    redis: Redis;
+    /**
+     * CacheConfig
+     */
+    config: CacheConfig;
+    /**
+     * Auto stale time after ttl
+     */
+    stale?: number;
+    /**
+     * Auto time-to-live (ttl) value
+     */
+    ttl?: number;
+};
+export type ActionCheckParams = {
+    /**
+     * Auto cache config
+     */
+    auto?: AutoCacheConfig;
+    /**
+     * Model query options
+     */
+    options: ModelQueryOptionsCbArgs;
+};
+export type GetDataParams = {
+    ttl: number;
+    stale: number;
+    config: CacheConfig;
+    key: string;
+    redis: Redis;
+    args: JsArgs;
+    query: (args: JsArgs) => Promise<unknown>;
+};
+export type CacheKeyParams = {
+    /**
+     * Key params to generate key
+     */
+    params: Record<string, string>[];
+    /**
+     * Model name
+     */
+    model?: string;
+    /**
+     * Operation name
+     */
+    operation?: Operation;
+};
+export type CacheAutoKeyParams = {
+    /**
+     * Query args
+     */
+    args: JsArgs;
+    /**
+     * Model name
+     */
+    model: string;
+    /**
+     * Operation name
+     */
+    operation: Operation;
+};
+export type CacheKeyPatternParams = {
+    /**
+     * Key params to generate key
+     */
+    params: Record<string, string>[];
+    /**
+     * Model name
+     */
+    model?: string;
+    /**
+     * Operation name
+     */
+    operation?: Operation;
+};
+export {};

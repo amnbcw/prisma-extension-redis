@@ -1,4 +1,4 @@
-import {camelCase, kebabCase, snakeCase, startCase} from 'lodash-es';
+import {camelCase, kebabCase, snakeCase, startCase} from 'lodash';
 
 import type {
   CacheAutoKeyParams,
