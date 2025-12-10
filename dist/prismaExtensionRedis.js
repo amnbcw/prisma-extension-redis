@@ -11,6 +11,19 @@ const cacheKey_1 = require("./cacheKey");
 const PrismaExtensionRedis = (options) => {
     const { config, config: { auto, cacheKey: { delimiter, case: cacheCase, prefix }, }, client: redisOptions, } = options;
     const redis = new iovalkey_1.default(redisOptions);
+    // 🔍 Connection event hooks
+    redis.on('connect', () => {
+        console.log('[Redis] Connected ✅');
+    });
+    redis.on('ready', () => {
+        console.log('[Redis] Ready to use 🚀');
+    });
+    redis.on('error', (err) => {
+        console.error('[Redis] Connection error ❌', err.message);
+    });
+    redis.on('close', () => {
+        console.warn('[Redis] Connection closed ⚠️');
+    });
     const getKey = (0, cacheKey_1.getKeyGen)(delimiter, cacheCase, prefix);
     const getAutoKey = (0, cacheKey_1.getAutoKeyGen)(getKey);
     const getKeyPattern = (0, cacheKey_1.getKeyPatternGen)(delimiter, cacheCase, prefix);

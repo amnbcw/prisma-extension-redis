@@ -1,4 +1,4 @@
-import {Prisma} from '@prisma/client/extension';
+import { Prisma } from '@prisma/client/extension';
 import Redis from 'iovalkey';
 
 import {
@@ -9,21 +9,38 @@ import {
   isCustomCacheEnabled,
   isCustomUncacheEnabled,
 } from './cacheUncache';
-import {getAutoKeyGen, getKeyGen, getKeyPatternGen} from './cacheKey';
+import { getAutoKeyGen, getKeyGen, getKeyPatternGen } from './cacheKey';
 
-import type {ExtendedModel, PrismaExtensionRedisOptions} from './types';
+import type { ExtendedModel, PrismaExtensionRedisOptions } from './types';
 
 export const PrismaExtensionRedis = (options: PrismaExtensionRedisOptions) => {
   const {
     config,
     config: {
       auto,
-      cacheKey: {delimiter, case: cacheCase, prefix},
+      cacheKey: { delimiter, case: cacheCase, prefix },
     },
     client: redisOptions,
   } = options;
 
   const redis = new Redis(redisOptions);
+
+  // 🔍 Connection event hooks
+  redis.on('connect', () => {
+    console.log('[Redis] Connected ✅');
+  });
+
+  redis.on('ready', () => {
+    console.log('[Redis] Ready to use 🚀');
+  });
+
+  redis.on('error', (err) => {
+    console.error('[Redis] Connection error ❌', err.message);
+  });
+
+  redis.on('close', () => {
+    console.warn('[Redis] Connection closed ⚠️');
+  });
 
   const getKey = getKeyGen(delimiter, cacheCase, prefix);
   const getAutoKey = getAutoKeyGen(getKey);
@@ -43,33 +60,33 @@ export const PrismaExtensionRedis = (options: PrismaExtensionRedisOptions) => {
     query: {
       $allModels: {
         async $allOperations(options) {
-          const {args, query} = options;
+          const { args, query } = options;
 
-          if (isAutoCacheEnabled({auto, options}))
+          if (isAutoCacheEnabled({ auto, options }))
             return autoCacheAction(
               {
                 redis,
                 options,
                 config,
               },
-              getAutoKey,
+              getAutoKey
             );
 
-          if (isCustomCacheEnabled({options}))
+          if (isCustomCacheEnabled({ options }))
             return customCacheAction({
               redis,
               options,
               config,
             });
 
-          if (isCustomUncacheEnabled({options}))
+          if (isCustomUncacheEnabled({ options }))
             return customUncacheAction({
               redis,
               options,
               config,
             });
 
-          return query({...args, cache: undefined});
+          return query({ ...args, cache: undefined });
         },
       },
     },

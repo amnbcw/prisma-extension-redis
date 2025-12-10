@@ -1,6 +1,6 @@
 {
   "name": "prisma-extension-redis-cjs",
-  "version": "2.2.2",
+  "version": "2.2.4",
   "description": "Extensive Prisma extension designed for efficient caching and cache invalidation using Redis and Dragonfly Databases",
   "repository": {
     "type": "git",

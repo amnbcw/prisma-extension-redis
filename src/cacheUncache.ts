@@ -1,7 +1,7 @@
 import micromatch from 'micromatch';
-import {coalesceAsync} from 'promise-coalesce';
+import { coalesceAsync } from 'promise-coalesce';
 
-import type {Operation} from '@prisma/client/runtime/library';
+import type { Operation } from '@prisma/client/runtime/library';
 import type Redis from 'iovalkey';
 
 import {
@@ -17,17 +17,17 @@ import {
   type UncacheOptions,
   type autoOperations,
 } from './types';
-import type {getAutoKeyGen} from './cacheKey';
+import type { getAutoKeyGen } from './cacheKey';
 
 export const filterOperations =
   <T extends Operation[]>(...ops: T) =>
   (excluded?: Operation[]): T =>
-    excluded ? (ops.filter(op => !excluded.includes(op)) as T) : ops;
+    excluded ? (ops.filter((op) => !excluded.includes(op)) as T) : ops;
 
-export const unlinkPatterns = ({patterns, redis}: DeletePatterns) =>
+export const unlinkPatterns = ({ patterns, redis }: DeletePatterns) =>
   patterns.map(
-    pattern =>
-      new Promise<boolean>(resolve => {
+    (pattern) =>
+      new Promise<boolean>((resolve) => {
         const stream = redis.scanStream({
           match: pattern,
         });
@@ -39,7 +39,7 @@ export const unlinkPatterns = ({patterns, redis}: DeletePatterns) =>
           }
         });
         stream.on('end', () => resolve(true));
-      }),
+      })
   );
 
 export const setCache = async (
@@ -47,7 +47,7 @@ export const setCache = async (
   key: string,
   value: string,
   ttl: number | undefined,
-  redis: Redis,
+  redis: Redis
 ) => {
   switch (type) {
     case 'JSON': {
@@ -72,7 +72,7 @@ export const setCache = async (
 
     default:
       throw new Error(
-        'Incorrect CacheType provided! Supported values: JSON | STRING',
+        'Incorrect CacheType provided! Supported values: JSON | STRING'
       );
   }
 };
@@ -86,7 +86,7 @@ export const getCache = async ({
   args: xArgs,
   query,
 }: GetDataParams) => {
-  const {onError, onHit, onMiss, transformer, type} = config;
+  const { onError, onHit, onMiss, transformer, type } = config;
 
   try {
     let cache: [error: Error | null, result: unknown][] | null = null;
@@ -104,13 +104,16 @@ export const getCache = async ({
 
       default:
         throw new Error(
-          'Incorrect CacheType provided! Supported values: JSON | STRING',
+          'Incorrect CacheType provided! Supported values: JSON | STRING'
         );
     }
 
     const [[error, cached]] = cache ?? [];
 
-    if (onError && error) onError(error);
+    if (onError && error) {
+      console.log(`Cache error for key ${key} in getCache:`, error);
+      onError(error);
+    }
 
     const timestamp = Date.now();
 
@@ -123,15 +126,15 @@ export const getCache = async ({
     if (cached) {
       if (onHit) onHit(key);
       const cacheContext = (transformer?.deserialize || JSON.parse)(
-        cached as string,
+        cached as string
       );
 
-      const {result, ttl: cacheTtl, stale: cacheStale} = cacheContext;
+      const { result, ttl: cacheTtl, stale: cacheStale } = cacheContext;
 
       if (timestamp < cacheTtl) return result;
 
       if (timestamp <= cacheStale) {
-        query(args).then(result => {
+        query(args).then((result) => {
           const cacheContext = {
             result,
             isCached: true,
@@ -141,7 +144,7 @@ export const getCache = async ({
           };
 
           const value = (transformer?.serialize || JSON.stringify)(
-            cacheContext,
+            cacheContext
           );
 
           setCache(type, key, value, ttl + stale, redis);
@@ -166,37 +169,39 @@ export const getCache = async ({
 
     return result;
   } catch (error) {
-    if (onError) onError(error);
-    else throw error;
+    if (onError) {
+      console.log(`Cache error for key ${key} in getCache tc:`, error);
+      onError(error);
+    } else throw error;
   }
 };
 
-export const promiseCoalesceGetCache = ({key, ...rest}: GetDataParams) =>
-  coalesceAsync(key, async () => getCache({key, ...rest}));
+export const promiseCoalesceGetCache = ({ key, ...rest }: GetDataParams) =>
+  coalesceAsync(key, async () => getCache({ key, ...rest }));
 
 export const autoCacheAction = async (
-  {redis, options, config}: ActionParams,
-  getAutoKey: ReturnType<typeof getAutoKeyGen>,
+  { redis, options, config }: ActionParams,
+  getAutoKey: ReturnType<typeof getAutoKeyGen>
 ) => {
-  const {auto} = config;
+  const { auto } = config;
 
-  const {args, model, operation, query} = options;
+  const { args, model, operation, query } = options;
 
   const isAutoObject = typeof auto === 'object';
 
   const modelConfig = isAutoObject
-    ? auto.models?.find(m => m.model === model)
+    ? auto.models?.find((m) => m.model === model)
     : null;
 
   const ttl = isAutoObject
-    ? (modelConfig?.ttl ?? auto.ttl ?? config.ttl)
+    ? modelConfig?.ttl ?? auto.ttl ?? config.ttl
     : config.ttl;
 
   const stale = isAutoObject
-    ? (modelConfig?.stale ?? auto.stale ?? config.stale)
+    ? modelConfig?.stale ?? auto.stale ?? config.stale
     : config.stale;
 
-  const key = getAutoKey({args, model, operation: operation as Operation});
+  const key = getAutoKey({ args, model, operation: operation as Operation });
 
   return await promiseCoalesceGetCache({
     ttl,
@@ -211,7 +216,7 @@ export const autoCacheAction = async (
 
 export const customCacheAction = async ({
   redis,
-  options: {args, query},
+  options: { args, query },
   config,
 }: ActionParams) => {
   const {
@@ -236,13 +241,14 @@ export const customCacheAction = async ({
 
 export const customUncacheAction = async ({
   redis,
-  options: {args, query},
+  options: { args, query },
   config,
 }: ActionParams) => {
-  const {onError} = config;
+  const { onError } = config;
 
   try {
-    const {uncacheKeys, hasPattern} = args.uncache as unknown as UncacheOptions;
+    const { uncacheKeys, hasPattern } =
+      args.uncache as unknown as UncacheOptions;
 
     if (hasPattern) {
       const patternKeys = micromatch(uncacheKeys, ['*\\**', '*\\?*']);
@@ -261,15 +267,18 @@ export const customUncacheAction = async ({
       await redis.unlink(uncacheKeys);
     }
   } catch (error) {
-    if (onError) onError(error);
+    if (onError) {
+      console.log(`Cache error in customUncacheAction:`, error);
+      onError(error as Error);
+    }
   }
 
-  return query({...args, uncache: undefined});
+  return query({ ...args, uncache: undefined });
 };
 
 export const isAutoCacheEnabled = ({
   auto,
-  options: {args: xArgs, model, operation},
+  options: { args: xArgs, model, operation },
 }: ActionCheckParams) => {
   if (typeof xArgs.cache === 'object') return false;
 
@@ -279,11 +288,11 @@ export const isAutoCacheEnabled = ({
     if (typeof auto === 'object')
       return (
         filterOperations(...AUTO_OPERATIONS)(auto.excludedOperations).includes(
-          operation as autoOperations,
+          operation as autoOperations
         ) &&
         !auto.excludedModels?.includes(model) &&
         !auto.models
-          ?.find(m => m.model === model)
+          ?.find((m) => m.model === model)
           ?.excludedOperations?.includes(operation as autoOperations)
       );
     return true;
@@ -292,14 +301,14 @@ export const isAutoCacheEnabled = ({
 };
 
 export const isCustomCacheEnabled = ({
-  options: {args: xArgs, operation},
+  options: { args: xArgs, operation },
 }: ActionCheckParams) =>
   !!xArgs.cache &&
   typeof xArgs.cache === 'object' &&
   CACHE_OPERATIONS.includes(operation as (typeof CACHE_OPERATIONS)[number]);
 
 export const isCustomUncacheEnabled = ({
-  options: {args: xArgs, operation},
+  options: { args: xArgs, operation },
 }: ActionCheckParams) =>
   !!xArgs.uncache &&
   typeof xArgs.uncache === 'object' &&
